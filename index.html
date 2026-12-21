@@ -133,6 +133,23 @@
   #grabHint { position: fixed; left: 50%; bottom: calc(var(--dockh) + 52px); z-index: 2; transform: translateX(-50%); margin: 0; max-width: calc(100% - 32px);
     text-align: center; font-size: 0.85rem; color: rgba(241, 230, 207, .9); text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 12px rgba(0, 0, 0, .6); pointer-events: none; }
   #grabHint[hidden], body.ui-off #grabHint { display: none; }
+  /* touch joystick (touch controls, table view): moves the view like WASD; drawers (z 4) cover it */
+  #pad { position: fixed; left: calc(var(--dpad) + 8px); bottom: calc(var(--dockh) + 20px); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 10px; }   /* turn row, stick, zoom row */
+  #pad > [hidden] { display: none; }   /* each part can be turned off in Settings */
+  #pad[hidden], body.ui-off #pad, body:has(.drawer.open) #pad { display: none; }   /* not under an open drawer */
+  .prow { display: flex; gap: 12px; }
+  .prow button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--ink); touch-action: none;
+    background: rgba(14, 20, 16, 0.55); border: 2px solid rgba(217, 169, 79, 0.5); user-select: none; -webkit-user-select: none; }
+  .prow button.on { border-color: var(--gold); }
+  .prow svg { width: 18px; height: 18px; }
+  #stick { position: relative; width: 112px; height: 112px; border-radius: 50%;
+    background: rgba(14, 20, 16, 0.55); border: 2px solid rgba(217, 169, 79, 0.5); touch-action: none; user-select: none; -webkit-user-select: none; }
+  #stick.on { border-color: var(--gold); }
+  #stick .knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; pointer-events: none;
+    background: linear-gradient(#e8c26a, #b8862f); border: 2px solid #3a2a14; box-shadow: 0 2px 4px rgba(0, 0, 0, .5); transform: translate(var(--sx, 0px), var(--sy, 0px)); }
+  @media (max-height: 500px) { #pad { bottom: calc(var(--dockh) + 12px); } #stick { width: 92px; height: 92px; } .prow button { width: 40px; height: 40px; } #stick .knob { width: 40px; height: 40px; margin: -20px 0 0 -20px; } }
+  /* help text: .k = keyboard and mouse wording, .t = touch wording; body.touch comes from Settings > Controls (Auto: by device) */
+  body.touch .k, body:not(.touch) .t, body:not(.touch) .tonly { display: none; }
   #note { position: fixed; left: 50%; bottom: calc(var(--dockh) + 56px); z-index: 3; transform: translateX(-50%); max-width: calc(100% - 32px); text-align: center;
     background: var(--panel); border: 1px solid var(--gold); color: var(--ink); padding: 8px 12px; border-radius: 8px; font-size: 0.9rem;
     opacity: 0; pointer-events: none; transition: opacity 200ms ease-out; }   /* always rendered (a live region); only opacity hides it, so the text is still announced */
@@ -204,7 +221,7 @@
 
   .dh { display: flex; align-items: center; gap: 10px; min-height: 44px; }
   .dh h2 { margin: 0; font: 600 14px system-ui, sans-serif; letter-spacing: .02em; }
-  .dinfo { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .dinfo { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dh .x { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: none; border: 0; color: var(--muted); }
   .dh .x:hover { color: var(--ink); }
   .dh .x svg { width: 20px; height: 20px; }
@@ -238,26 +255,44 @@
   #status { margin: 4px 0 0; font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); word-break: break-word; }
 
   /* dice tiles: icon with count badge, name, then - / + */
-  #rows { list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; --ico: 48px; }
-  .drow { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 10px; border: 1px solid rgba(241, 230, 207, .12); border-radius: 8px;
-    background: rgba(241, 230, 207, .04); }
-  .drow.on { border-color: var(--gold); background: rgba(217, 169, 79, .08); }
+  /* dice box (concept B): a wooden frame with a felt compartment per die. Colours follow the table theme (body[data-theme], set by
+     main.js showTheme): tools/tavern3d.py THEMES felt and wood, linear -> sRGB; felt mixed halfway to grey (the lit, woven 3D felt reads muted) */
+  body { --felt: #335644; --felt-shade: #253e31; --wood-hi: #5f422d; --wood-lo: #2f1d12; }
+  body[data-theme="B"] { --felt: #522730; --felt-shade: #3b1c22; --wood-hi: #cea265; --wood-lo: #956738; }
+  body[data-theme="C"] { --felt: #1f2743; --felt-shade: #161c30; --wood-hi: #34291f; --wood-lo: #100b08; }
+  #rows { list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; --ico: 48px;
+    background: linear-gradient(180deg, var(--wood-hi), var(--wood-lo)); border: 2px solid rgba(0, 0, 0, .55); border-radius: 10px;
+    box-shadow: inset 0 1px 0 rgba(255, 230, 190, .2), inset 0 -2px 4px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .5); }
+  .drow { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 10px; border: 1px solid rgba(0, 0, 0, .6); border-radius: 4px;
+    background: linear-gradient(180deg, var(--felt-shade), var(--felt) 35%); box-shadow: inset 0 4px 7px rgba(0, 0, 0, .6); }
+  .drow.on { border-color: var(--gold); }
   .ico { position: relative; display: block; }
   .ico img { display: block; width: var(--ico); height: var(--ico); }
   .dn { position: absolute; top: -4px; right: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; pointer-events: none;
     background: var(--gold); color: #1b1408; font-size: 0.75rem; font-weight: 700; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
-  .dname { font-size: 0.72rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .dname { font-size: 0.72rem; font-weight: 600; color: rgba(241, 230, 207, .8); white-space: nowrap; }
   .drow.on .dname { color: var(--gold); }
   .pm { display: flex; width: 100%; }
   .pm button { flex: 1; min-width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 0;
-    border-top: 1px solid rgba(241, 230, 207, .12); color: var(--ink); }
-  .pm button:first-child { border-right: 1px solid rgba(241, 230, 207, .12); border-bottom-left-radius: 7px; }
-  .pm button:last-child { border-bottom-right-radius: 7px; }
+    border-top: 1px solid rgba(0, 0, 0, .35); color: var(--ink); }
+  .pm button:first-child { border-right: 1px solid rgba(0, 0, 0, .35); border-bottom-left-radius: 3px; }
+  .pm button:last-child { border-bottom-right-radius: 3px; }
   .pm button:focus-visible { outline-offset: -3px; }
   .pm svg { width: 18px; height: 18px; }
   .pm button:disabled { opacity: .3; }
-  #clear { min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 12px; color: var(--muted); }
-  #clear:disabled { opacity: .35; }
+  #clear { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 11px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+    color: var(--ink); background: rgba(241, 230, 207, .06); border: 1px solid rgba(217, 169, 79, .45); }
+  #clear svg { width: 16px; height: 16px; }
+  #clear:hover:not(:disabled) { border-color: var(--gold); background: rgba(217, 169, 79, .12); }
+  #clear:disabled { opacity: .35; border-color: var(--line); }
+  /* +2 / Max toggles beside Clear: while one is on, + and - work two at a time, or fill up / remove all */
+  .modes { display: inline-flex; margin-left: auto; border: 1px solid rgba(217, 169, 79, .45); border-radius: 999px; overflow: hidden; }
+  .modes button { min-width: 48px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 0; background: none; color: var(--muted);
+    font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .modes button + button { border-left: 1px solid rgba(217, 169, 79, .45); }
+  .modes button:hover { color: var(--ink); }
+  .modes button[aria-pressed="true"] { background: var(--gold); color: #1b1408; }
+  .modes button:focus-visible { outline-offset: -3px; }
   @media (max-width: 819px) { #tray { width: min(480px, calc(100vw - 2 * var(--edge))); } #rows { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
   /* stats */
@@ -315,7 +350,8 @@
     #uiAlt { display: flex; }
     #throw b { font-size: 14px; }
     .drawer, .drawer.l, .drawer.r { --edge: max(8px, env(safe-area-inset-left), env(safe-area-inset-right)); left: var(--edge); right: var(--edge); width: auto !important; max-width: none; }
-    #rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #rows { --ico: 40px; gap: 6px; padding: 6px; }   /* four columns as on tablets: all eight dice in two rows */
+    .pm button { min-width: 0; }                      /* a card is ~76 px wide: two 44 px minimums would not fit */
     .dc { height: 30px; padding: 0 9px 0 7px; gap: 4px; }
     .dc .dv { font-size: 17px; }
   }
@@ -353,6 +389,9 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-turnl" viewBox="0 0 24 24"><path d="M5.5 14a7 7 0 1 0 1.8-7.6"/><path d="M7 2.8v3.8h3.8"/></symbol>
+  <symbol id="i-turnr" viewBox="0 0 24 24"><path d="M18.5 14a7 7 0 1 1-1.8-7.6"/><path d="M17 2.8v3.8h-3.8"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path class="shk" d="M8 11V8a4 4 0 0 1 8 0"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6"/></symbol>
@@ -424,7 +463,8 @@
 <aside id="tray" class="drawer l" aria-label="Handful (up to 10 dice, the d100 pair counts 2)">
   <header class="dh">
     <h2>Dice</h2><span id="trCount" class="dinfo">0 / 10</span>
-    <button id="clear" type="button">Clear</button>
+    <span class="modes" role="group" aria-label="What + does"><button type="button" data-mode="two" aria-pressed="false" title="While on, + and &minus; add or remove two">+2</button><button type="button" data-mode="max" aria-pressed="false" title="While on, + fills up to 10 with that die and &minus; removes all of it">Max</button></span>
+    <button id="clear" type="button" title="Put all dice back"><svg class="ic" aria-hidden="true"><use href="#i-reset"/></svg><span>Clear</span></button>
     <button id="trClose" class="x" type="button" aria-label="Close the dice list"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
   </header>
   <ul id="rows" class="dbody"></ul>
@@ -453,8 +493,8 @@
     <button class="x" type="button" aria-label="Close view options"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
   </header>
   <div class="dbody">
-    <button id="tableview" class="rowb" type="button" title="Leave the tray and look at the whole table (drag to orbit, wheel or pinch to zoom)" disabled><span class="rl">Table view</span></button>
-    <button id="area" class="rowb" type="button" aria-pressed="false" title="Where the dice roll: the small tray, or the big felt of the whole table (WASD moves the camera there)"><span class="rl">Table</span><span class="rv">Small</span></button>
+    <button id="tableview" class="rowb" type="button" title="Leave the tray and look at the whole table" disabled><span class="rl">Look at the table</span></button>
+    <button id="area" class="rowb" type="button" aria-pressed="false" title="Where the dice land: the dice tray beside the table, or the felt of the whole table"><span class="rl">Throw on</span><span class="rv">Dice tray</span></button>
     <button id="lifttoggle" class="rowb" type="button" aria-pressed="true"><span class="rl">Lift result</span><span class="rv">On</span></button>
     <button id="recenter" class="rowb" type="button" title="Recentre the camera (Home)"><span class="rl">Recentre</span></button>
   </div>
@@ -481,6 +521,10 @@
     <button id="roomLvl" class="rowb" type="button" title="Room around the table: HD, Lite (lighter for phones) or the table only"><span class="rl">Room</span><span class="rv">HD</span></button>
     <button id="quality" class="rowb" type="button" aria-pressed="true"><span class="rl">Shadows</span><span class="rv">On</span></button>
     <button id="fpsCap" class="rowb" type="button" title="Frame limit: 30 fps, 60 fps or the display refresh rate"><span class="rl">Frame limit</span><span class="rv">60 fps</span></button>
+    <button id="controls" class="rowb" type="button" title="Touch: joystick and finger help. Mouse: keyboard and mouse help. Auto picks by device"><span class="rl">Controls</span><span class="rv">Auto</span></button>
+    <button id="padStick" class="rowb tonly" type="button" data-pad="stick" title="The joystick that moves the view (touch controls)"><span class="rl">Joystick</span><span class="rv">On</span></button>
+    <button id="padTurn" class="rowb tonly" type="button" data-pad="turn" title="The turn buttons above the joystick (touch controls)"><span class="rl">Turn buttons</span><span class="rv">On</span></button>
+    <button id="padZoom" class="rowb tonly" type="button" data-pad="zoom" title="The zoom buttons under the joystick (touch controls)"><span class="rl">Zoom buttons</span><span class="rv">On</span></button>
     <button id="infoAlt" class="rowb" type="button"><span class="rl">How it works</span></button>
     <button id="uiAlt" class="rowb" type="button"><span class="rl">Hide UI</span></button>
   </div>
@@ -494,35 +538,48 @@
   <div class="dbody info">
     <h3>Throwing</h3>
     <ul id="hint" class="help">
-      <li><b>Throw</b> or <kbd>Space</kbd> throws the dice waiting in the holder.</li>
-      <li>By hand: hold the left button (or a finger) on the tray, shake, and let go. A faster flick throws harder.</li>
-      <li>The small lock beside <b>Throw</b> (or <kbd>L</kbd>): while it is on, pressing the throwing area turns the camera instead of grabbing the dice. Decorations still drag, and <b>Throw</b> and <kbd>Space</kbd> still throw.</li>
+      <li class="k"><b>Throw</b> or <kbd>Space</kbd> throws the dice waiting in the holder.</li>
+      <li class="t"><b>Throw</b> throws the dice waiting in the holder.</li>
+      <li class="k">By hand: hold the left button on the tray, shake, and let go. A faster flick throws harder.</li>
+      <li class="t">By hand: press and hold the tray with a finger, shake, and let go. A faster flick throws harder.</li>
+      <li class="k">The small lock beside <b>Throw</b> (or <kbd>L</kbd>): while it is on, pressing the throwing area turns the camera instead of grabbing the dice. Decorations still drag, and <b>Throw</b> and <kbd>Space</kbd> still throw.</li>
+      <li class="t">The small lock beside <b>Throw</b>: while it is on, touching the throwing area turns the camera instead of grabbing the dice. Decorations still drag, and <b>Throw</b> still throws.</li>
       <li>The hand throw is not available while <b>Server roll</b> is on or a <b>Land on</b> result is set; use the <b>Throw</b> button then.</li>
-      <li>On the <b>Big</b> table the whole felt is the tray, and you can throw straight from the table view.</li>
+      <li>With <b>View</b> &rsaquo; <b>Throw on</b> set to <b>Whole table</b>, the whole felt is the tray, and you can throw straight from the table view.</li>
     </ul>
     <h3>The result</h3>
     <ul class="help">
-      <li>The dice add up into the total at the top. Click the total to see each die.</li>
+      <li>The dice add up into the total at the top. <span class="k">Click</span><span class="t">Tap</span> the total to see each die.</li>
       <li><b>History</b> lists the last 10 throws with each die (on phones: at the top of <b>Stats</b>).</li>
     </ul>
     <h3>Dice and rolls</h3>
     <ul class="help">
-      <li><b>Dice</b>: pick up to 10 dice; the d100 pair counts as two. <kbd>Shift</kbd> + click on + fills up to 10, <kbd>Ctrl</kbd> + click doubles that die.</li>
+      <li><b>Dice</b>: pick up to 10 dice; the d100 pair counts as two. Turn on <b>+2</b> and + or &minus; adds or removes two of that die; turn on <b>Max</b> and + fills up to 10 with it, &minus; removes all of it.<span class="k"> <kbd>Ctrl</kbd> + click on + doubles that die, <kbd>Shift</kbd> + click fills up to 10.</span> <b>Clear</b> puts them all back.</li>
       <li><b>Roll</b> &rsaquo; Land on: decide what one die shows; the throw still looks natural.</li>
       <li><b>Roll</b> &rsaquo; Server roll: the results of a handful are decided first, as a game server would, then thrown to land on them.</li>
       <li><b>Stats</b>: how often each number came up (free throws only).</li>
     </ul>
     <h3>Camera and table</h3>
     <ul class="help">
-      <li>Drag the table rim or right-drag to orbit; wheel or pinch to zoom.</li>
-      <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows move the view, <kbd>Home</kbd> recentres.</li>
-      <li><b>View</b>: table view, Small or Big table, lift the result.</li>
-      <li>Drag the decorations around; while holding a miniature, <kbd>Q</kbd> and <kbd>E</kbd> turn it (on a touch screen: twist a second finger around it). <b>Items</b> hides them or puts them back.</li>
-      <li><kbd>H</kbd> hides all panels.</li>
+      <li class="k">Drag the table rim or right-drag to orbit; wheel or pinch to zoom.</li>
+      <li class="t">Drag the table rim with one finger to turn the camera, or hold the turn buttons above the joystick; pinch, or the &minus; and + under it, to zoom.</li>
+      <li class="k"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows move the view, <kbd>Home</kbd> recentres.</li>
+      <li class="t">In the table view, the joystick at the bottom left moves the view; <b>View</b> &rsaquo; <b>Recentre</b> brings it back. <b>Settings</b> turns the joystick, turn and zoom buttons on or off one by one.</li>
+      <li><b>View</b>: look at the table, throw on the dice tray or the whole table, lift the result.</li>
+      <li class="k">Drag the decorations around; while holding a miniature, <kbd>Q</kbd> and <kbd>E</kbd> turn it. <b>Items</b> hides them or puts them back.</li>
+      <li class="t">Drag the decorations with a finger; to turn a miniature, hold it and twist a second finger around it. <b>Items</b> hides them or puts them back.</li>
+      <li class="k"><kbd>H</kbd> hides all panels.</li>
+      <li class="t"><b>Hide UI</b> (on phones in <b>Settings</b>) hides all panels; the eye button brings them back.</li>
+      <li><b>Settings</b> &rsaquo; <b>Controls</b>: Auto picks touch or mouse controls by device; Touch or Mouse sets them yourself.</li>
     </ul>
   </div>
 </aside>
 
+<div id="pad" hidden aria-hidden="true">
+  <div id="turn" class="prow"><button id="turnL" type="button" tabindex="-1"><svg class="ic"><use href="#i-turnr"/></svg></button><button id="turnR" type="button" tabindex="-1"><svg class="ic"><use href="#i-turnl"/></svg></button></div>
+  <div id="stick"><div class="knob"></div></div>
+  <div id="zoom" class="prow"><button id="zoomOut" type="button" tabindex="-1"><svg class="ic"><use href="#i-minus"/></svg></button><button id="zoomIn" type="button" tabindex="-1"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+</div>
 <div id="note" role="status"></div>
 <p id="grabHint" hidden></p>
 

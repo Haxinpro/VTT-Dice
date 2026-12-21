@@ -119,6 +119,8 @@ export function makeRig(camera, opts = {}) {
       pts.delete(id); pinch0 = 0;
       for (const p of pts.values()) { p.sx = p.x; p.sy = p.y; }   // the remaining finger starts a fresh drag
     },
+    // Turn the view around the look target by a radians (touch turn buttons); table mode only, like a sideways orbit drag.
+    turn(a) { if (mode !== 'table') return; yaw += a; applyTable(); },
     wheel(deltaY) {
       if (mode === 'glide') return;
       if (mode === 'tray') { if (deltaY > 0) leave(); return; }

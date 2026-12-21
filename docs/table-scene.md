@@ -79,8 +79,8 @@ entries `coin_1`..`coin_14` (`props/coin.glb`: diameter 0.95, thickness 0.12, or
 
 ## Big table mode
 
-A setting "Table: Small / Big" in the View drawer (remembered in `localStorage` `vtt-dice.area`). **Small** = the side tray as above.
-**Big** = the dice are thrown onto the **vault felt** (the printed play mat in the middle of the hex table):
+A setting "Throw on: Dice tray / Whole table" in the View drawer (remembered in `localStorage` `vtt-dice.area`; in code the arenas are `small` and `big`). **Dice tray** (`small`) = the side tray as above.
+**Whole table** (`big`) = the dice are thrown onto the **vault felt** (the printed play mat in the middle of the hex table):
 
 | Thing | Value |
 |---|---|

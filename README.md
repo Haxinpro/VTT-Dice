@@ -41,18 +41,21 @@ Requirements:
 The dice roll on a hexagonal table in a tavern. The table has a felt tray
 pocket in front and a holder with ten slots where the dice wait.
 
-- **Table**: Small (the tray pocket) or Big (the dice roll on the whole felt
-  of the table). Three themes: Walnut, Oak, Ebony.
+- **Throw on** (View): the Dice tray (the tray pocket) or the Whole table (the
+  dice roll on the whole felt). Three themes: Walnut, Oak, Ebony.
 - **Room** (Settings): HD, Lite or Table only. Phones start on Lite.
 - **Dock** at the bottom with drawers: **Dice**, **Roll**, **Stats**,
   **History** on the left; **View**, **Items**, **Settings** and
   **How it works** (Info button) on the right. The **Throw** button sits in the
   middle.
 - **Dice**: one die, or up to 10 at once (the d100 pair counts as two).
-  Shift + click on + fills up to 10; Ctrl + click doubles that die.
+  The +2 and Max toggles in the drawer header change what + and − do while on:
+  + adds two of that die or fills up to 10 with it, and − removes two or all
+  of it. With a keyboard, Ctrl + click on + doubles that die and Shift + click
+  fills up to 10. Clear puts them all back.
 - **Throw**: the Throw button or Space. Or throw by hand: press the tray, shake
-  and release; a faster flick throws harder. On the Big table you can do this
-  straight from the table view.
+  and release; a faster flick throws harder. When you throw on the whole table
+  you can do this straight from the table view.
 - **Hand-throw lock** (the lock button beside Throw, or L): while it is on,
   pressing the felt turns the camera instead of grabbing the dice. Throw and
   Space still work. Handy while moving the miniatures.
@@ -68,7 +71,10 @@ pocket in front and a holder with ten slots where the dice wait.
   number, and replay it. See `docs/faces-json.md`.
 - **Stats**: counts how often each number came up, per die (free throws only).
 - **Camera**: drag to orbit, wheel or pinch to zoom, W A S D or the arrow keys
-  to move the view, Home to recentre, **Table view** to leave the tray.
+  to move the view (on a touch screen: the joystick at the bottom left, with
+  turn buttons above it, − / + zoom buttons under it; each can be turned off
+  in Settings), Home to recentre, **Look at the table** to leave
+  the tray.
 - **Decorations and miniatures**: drag them around; they tip over and can be
   put back in the cup holders. While holding a miniature, Q and E turn it (on a
   touch screen: twist a second finger around it). **Items** hides a group or
@@ -77,7 +83,8 @@ pocket in front and a holder with ten slots where the dice wait.
   result still shows for a few seconds.
 - **Settings**: Theme, Dice textures (Full / High / Light), Room (HD / Lite /
   Table only), Shadows (On / Off), Frame limit (30 fps, 60 fps or the display
-  rate).
+  rate), Controls (Auto / Touch / Mouse: touch controls add the joystick and
+  touch wording in How it works; Auto picks by device).
 
 ### Controls
 
@@ -88,12 +95,15 @@ pocket in front and a holder with ten slots where the dice wait.
 | L, lock button | Lock or unlock the hand throw |
 | Drag on the table | Orbit the camera |
 | Wheel, pinch | Zoom |
-| W A S D, arrow keys | Move the view |
+| W A S D, arrow keys, touch joystick | Move the view |
 | Home | Recentre the view |
 | Drag a decoration or miniature | Move it |
 | Q / E, two-finger twist | Turn a held miniature |
-| Shift + click on + | Fill the handful up to 10 dice |
+| Max on, then + (or Shift + click on +) | Fill the handful up to 10 dice |
+| +2 on, then + / − | Add or remove two of that die |
 | Ctrl + click on + | Double that die |
+| ⟳ / ⟲ above the joystick | Turn the view (touch controls) |
+| − / + under the joystick | Zoom (touch controls) |
 | H | Hide or show the UI |
 | Esc | Close the open drawer |
 

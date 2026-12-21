@@ -438,9 +438,17 @@ for (const k of order) {
   const btn = (attr, label, icon, tip = '') => `<button type="button" data-${attr}="${k}" aria-label="${label} ${kLabel(k)}"${tip && ` title="${tip}"`}><svg class="ic" aria-hidden="true"><use href="#i-${icon}"/></svg></button>`;
   li.innerHTML = `<span class="ico"><img src="dice/icons/${k}.webp" alt="" width="48" height="48" draggable="false"><b class="dn" hidden></b></span>` +
     `<span class="dname">${k === 'd100' ? 'd100' : kLabel(k)}</span>` +
-    `<span class="pm">${btn('del', 'Remove one', 'minus')}${btn('add', 'Add one', 'plus', 'Add one. Shift: fill to 10. Ctrl: double.')}</span>`;
+    `<span class="pm">${btn('del', 'Remove one', 'minus')}${btn('add', 'Add', 'plus', 'Add one (+2 or Max on: two, fill). Shift: fill to 10. Ctrl: double.')}</span>`;
   rows[k] = { li, dn: li.querySelector('.dn'), minus: li.querySelector('[data-del]'), plus: li.querySelector('[data-add]') };
   elRows.append(li);
+}
+// +2 / Max toggles in the drawer header: while one is on, + adds two of that die or fills up to the limit with it, and - removes
+// two or all of it. One at a time; it
+// stays on until pressed again (or the other one is pressed), so a touch screen gets what Ctrl and Shift do with a mouse.
+let addMode = null;                             // null | 'two' | 'max'
+function setAddMode(m) {
+  addMode = m;
+  for (const t of elTray.querySelectorAll('[data-mode]')) t.setAttribute('aria-pressed', String(t.dataset.mode === m));
 }
 function renderTray() {
   for (const k of order) {
@@ -455,12 +463,19 @@ elTray.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (state !== 'idle') return;
-  if (b.dataset.add) {                          // +: one; Shift: fill up to the limit; Ctrl (Cmd): double this die's count
+  if (b.dataset.add) {                          // +: one; Max on (or Shift): fill up to the limit; +2 on: two; Ctrl / Cmd: double that die
     const k = b.dataset.add, fit = Math.floor((MAX_DICE - countDice(kinds)) / KINDS[k].dice.length);
-    const n = Math.min(fit, e.shiftKey ? fit : e.ctrlKey || e.metaKey ? Math.max(1, countOf(k)) : 1);
+    const fill = addMode === 'max' || e.shiftKey;
+    const n = Math.min(fit, fill ? fit : addMode === 'two' ? 2 : e.ctrlKey || e.metaKey ? Math.max(1, countOf(k)) : 1);
     statKind = k; if (n > 0) setHand([...kinds, ...Array(n).fill(k)]);
   }
-  else if (b.dataset.del) { const i = kinds.lastIndexOf(b.dataset.del); setHand(kinds.filter((_, j) => j !== i)); }
+  else if (b.dataset.mode) setAddMode(addMode === b.dataset.mode ? null : b.dataset.mode);
+  else if (b.dataset.del) {                     // -: one; +2 on: two; Max on: all of that die. The last ones added go first.
+    const k = b.dataset.del, c = countOf(k), m = addMode === 'max' ? c : addMode === 'two' ? Math.min(2, c) : 1;
+    let left = m; const keep = [];
+    for (let j = kinds.length - 1; j >= 0; j--) { if (kinds[j] === k && left > 0) left--; else keep.push(kinds[j]); }
+    setHand(keep.reverse());
+  }
   else if (b === btnClear) setHand([]);
 });
 // ---------- dock + drawers ----------
@@ -546,8 +561,6 @@ addEventListener('keydown', (e) => {
 let grabLearned = false;
 try { grabLearned = localStorage.getItem('vtt-dice.grabbed') === '1'; } catch { /* no storage: show it */ }
 const elGrab = $('grabHint');
-elGrab.textContent = matchMedia('(pointer: coarse)').matches ? 'Press and hold the tray to pick up the dice, shake, let go'
-                                                            : 'Hold the left button on the tray to grab the dice, shake, release';
 function syncUi() {
   elGrab.hidden = grabLearned || !canGrab();
   const busy = state !== 'idle', multi = hand.length > 1, n = countDice(kinds);
@@ -1343,8 +1356,8 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { if (spinKeys.delete(e.code)) pushSpin(); });
 addEventListener('blur', () => { spinKeys.clear(); pushSpin(); });
 
-// ---------- theme + table view + table size buttons ----------
-const showTheme = () => row(btnTheme, 'Theme', THEMES[theme]);
+// ---------- theme + Look at the table + Throw on buttons ----------
+const showTheme = () => { row(btnTheme, 'Theme', THEMES[theme]); document.body.dataset.theme = theme; };   // data-theme: Dice drawer felt and wood
 btnTheme.addEventListener('click', async () => {
   if (state !== 'idle') return;
   const k = Object.keys(THEMES), next = k[(k.indexOf(theme) + 1) % k.length];
@@ -1358,9 +1371,9 @@ btnTheme.addEventListener('click', async () => {
 });
 btnTable.addEventListener('click', () => { if (state !== 'idle' || rig.mode !== 'tray') return; dropLift(); rig.toTable(); });
 
-// Table size: Small = the side tray, Big = the vault felt. Only while idle. The camera first leaves the tray (a pose change would
+// Throw on: Dice tray (arena 'small', the side tray) or Whole table (arena 'big', the vault felt). Only while idle. The camera first leaves the tray (a pose change would
 // make it jump), then at the table view the arena changes, the dice go back to the holder and the tray pose is fitted again.
-const showArea = () => { row(btnArea, 'Table', arena.big ? 'Big' : 'Small'); btnArea.setAttribute('aria-pressed', String(arena.big)); };
+const showArea = () => { row(btnArea, 'Throw on', arena.big ? 'Whole table' : 'Dice tray'); btnArea.setAttribute('aria-pressed', String(arena.big)); };
 function useArena(name) { arena = ARENAS[name]; setSun(); showArea(); dirty = true; }
 function setArea(name) {                        // -> promise<boolean>: true when the table now has this size
   if (!ARENAS[name]) throw new Error('unknown table size ' + name);
@@ -1387,6 +1400,98 @@ function setFps(v) {
   return true;
 }
 $('fpsCap').addEventListener('click', () => { const k = Object.keys(FPS); setFps(k[(k.indexOf(fpsMode) + 1) % k.length]); });
+
+// ---------- controls (Settings): Auto = by device (a finger as the main pointer), Touch or Mouse; remembered ----------
+// body.touch picks the help wording (index.html .k / .t), the grab hint and the joystick. Tablets count as touch, like phones.
+const CONTROLS = { auto: 'Auto', touch: 'Touch', mouse: 'Mouse' }, fingerMq = matchMedia('(pointer: coarse)');
+let controls = 'auto';
+try { const c = localStorage.getItem('vtt-dice.controls'); if (c in CONTROLS) controls = c; } catch { /* no storage: auto */ }
+const isTouch = () => controls === 'touch' || (controls === 'auto' && fingerMq.matches);
+function applyControls() {
+  const t = isTouch();
+  document.body.classList.toggle('touch', t);
+  row($('controls'), 'Controls', CONTROLS[controls]);
+  elGrab.textContent = t ? 'Press and hold the tray to pick up the dice, shake, let go' : 'Hold the left button on the tray to grab the dice, shake, release';
+  syncStick();
+}
+$('controls').addEventListener('click', () => {
+  const k = Object.keys(CONTROLS); controls = k[(k.indexOf(controls) + 1) % k.length];
+  try { localStorage.setItem('vtt-dice.controls', controls); } catch { /* not remembered */ }
+  applyControls();
+});
+fingerMq.addEventListener('change', applyControls);   // e.g. a tablet docked to a keyboard and trackpad
+
+// ---------- touch joystick: in the table view with touch controls; the thumb's offset from the centre pans like WASD ----------
+// rig.setMove takes -1..1 per axis, so a light push moves slowly. A small dead zone keeps a resting thumb from drifting.
+const pad = $('pad'), stick = $('stick'), STICK_DEAD = 0.12;
+let stickId = null;
+function stickAt(e) {
+  const r = stick.getBoundingClientRect(), R = r.width / 2 - 8;            // how far the knob may travel
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const n = Math.hypot(dx, dy); if (n > R) { dx *= R / n; dy *= R / n; }
+  stick.style.setProperty('--sx', dx + 'px'); stick.style.setProperty('--sy', dy + 'px');
+  let x = dx / R, z = -dy / R; const m = Math.hypot(x, z);                // screen up = forward
+  if (hold || m < STICK_DEAD) x = z = 0;                                   // the hand box owns the view while dice are held
+  else { const k = (m - STICK_DEAD) / (1 - STICK_DEAD) / m; x *= k; z *= k; }   // past the dead zone: 0..1 again
+  rig.setMove(x, z);
+}
+function stickEnd() {
+  if (stickId === null) return;
+  stickId = null; stick.classList.remove('on'); stick.style.setProperty('--sx', '0px'); stick.style.setProperty('--sy', '0px'); rig.setMove(0, 0);
+}
+stick.addEventListener('pointerdown', (e) => {
+  if (stickId !== null) return;
+  e.preventDefault(); stickId = e.pointerId; stick.setPointerCapture(e.pointerId); stick.classList.add('on'); stickAt(e);
+});
+stick.addEventListener('pointermove', (e) => { if (e.pointerId === stickId) stickAt(e); });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(t, (e) => { if (e.pointerId === stickId) stickEnd(); });
+function syncStick() {                         // pad: only in the table view (not the tray view or a glide), parts as Settings say
+  for (const k in padOn) $(k).hidden = !padOn[k];
+  if (!padOn.stick) stickEnd();
+  if (!padOn.turn) turnHold.end(true);
+  if (!padOn.zoom) zoomHold.end(true);
+  const show = isTouch() && rig.mode === 'table' && Object.values(padOn).some(Boolean);
+  if (pad.hidden === show) { pad.hidden = !show; if (!show) { stickEnd(); zoomHold.end(true); turnHold.end(true); } }
+}
+// Hold buttons beside the stick (turn above, zoom under): smooth, not steps. While held the speed eases up to `rate` (units per
+// second), on release back to 0. A press pushes for at least HOLD_MIN_MS, so a quick tap still moves a little.
+const HOLD_EASE = 0.12, HOLD_MIN_MS = 120;      // ease time constant, s; shortest push
+function holdButtons(ids, rate, apply) {        // ids: [[button id, direction]]; apply(amount) moves the camera by speed * dt
+  const h = { dir: 0, v: 0, btn: null, held: false, until: 0 };
+  h.end = (stop) => {                           // finger up: the push stops after HOLD_MIN_MS; stop (pad hidden): at once, no coasting
+    h.held = false; h.btn?.classList.remove('on'); h.btn = null;
+    if (stop) { h.dir = 0; h.v = 0; }
+  };
+  h.step = (dt) => {                            // from frame(): one small move per frame
+    if (!h.dir && !h.v) return;
+    if (!h.held && performance.now() >= h.until) h.dir = 0;
+    h.v += (h.dir * rate - h.v) * (1 - Math.exp(-dt / HOLD_EASE));
+    if (!h.dir && Math.abs(h.v) < rate * 0.003) { h.v = 0; return; }
+    if (!rigBusy() && state !== 'holding' && state !== 'gliding') apply(h.v * dt);
+  };
+  for (const [id, dir] of ids) {
+    const b = $(id);
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); h.end(); h.btn = b; b.classList.add('on'); h.dir = dir; h.held = true; h.until = performance.now() + HOLD_MIN_MS;
+    });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => h.end());
+  }
+  return h;
+}
+const zoomHold = holdButtons([['zoomIn', -1], ['zoomOut', 1]], 600, (u) => rig.wheel(u));   // wheel units / s: ~1.8x distance per second
+const turnHold = holdButtons([['turnL', -1], ['turnR', 1]], 1.6, (a) => rig.turn(a));       // rad / s: ~90 deg per second; left = the view turns left (the table swings right, as the arrow on the left icon)
+
+// ---------- touch pad parts (Settings): joystick, turn buttons, zoom buttons, each on or off; remembered ----------
+const padOn = { stick: true, turn: true, zoom: true };                  // keys = element ids in #pad
+try { const v = JSON.parse(localStorage.getItem('vtt-dice.pad')); for (const k in padOn) if (typeof v?.[k] === 'boolean') padOn[k] = v[k]; } catch { /* defaults */ }
+function showPad() { for (const b of document.querySelectorAll('[data-pad]')) row(b, b.querySelector('.rl').textContent, padOn[b.dataset.pad] ? 'On' : 'Off'); }
+for (const b of document.querySelectorAll('[data-pad]')) b.addEventListener('click', () => {
+  padOn[b.dataset.pad] = !padOn[b.dataset.pad];
+  try { localStorage.setItem('vtt-dice.pad', JSON.stringify(padOn)); } catch { /* not remembered */ }
+  showPad(); syncStick();
+});
+showPad();
+applyControls();
 
 // ---------- main loop ----------
 let lastMode = rig.mode, lastPm = false, lastT = 0, ema = 16.7, jsEma = 0, wasIdle = true, hudT = 0, lastHud = '';
@@ -1442,11 +1547,12 @@ function frame(now) {
   }
 
   if (state === 'idle') updateLift(dt);
+  zoomHold.step(dt); turnHold.step(dt);                                   // touch zoom / turn buttons (smooth; idle = early return)
   if (rig.update(dt)) dirty = true;                                       // camera glide / orbit
   if (props.step(dt)) dirty = true;                                       // dragged decorations
   if (sceneInfo.update(dt)) dirty = true;                                 // flames
   if (glints.length && stepGlints(dt)) dirty = true;                       // natural 20 / 1 glint on the die
-  if (rig.mode !== lastMode) { lastMode = rig.mode; syncUi(); }           // Throw / Table view follow the camera mode
+  if (rig.mode !== lastMode) { lastMode = rig.mode; syncUi(); syncStick(); }   // Throw, Look at the table and the joystick follow the camera mode
   const pm = propsMoving(); if (pm !== lastPm) { lastPm = pm; syncUi(); }   // Throw follows the props (Big table)
   const active = dirty || state === 'rolling' || state === 'holding' || state === 'settling';
   if (active) {
