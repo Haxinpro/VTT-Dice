@@ -2,11 +2,12 @@ MIT License
 
 Copyright (c) 2026 Haxinpro
 
-Scope: all code in this repository (index.html, main.js, physics.js and the
-documentation), except tools/dice3d.py (GPL-3.0-or-later, see tools/LICENSE)
-and vendor/ (third-party libraries with their own licences, see
-THIRD_PARTY_NOTICES.md). The dice models, face data, icons and pictures in
-dice/ are licensed separately, see LICENSE-ASSETS.md.
+Scope: all code in this repository (index.html, main.js, physics.js, scene.js,
+props.js, camera.js, tools/glb_tiers.py, tools/stamp_xmp.py and the documentation),
+except tools/dice3d.py, tools/props3d.py and tools/tavern3d.py (GPL-3.0-or-later,
+see tools/LICENSE) and vendor/ (third-party libraries with their own licences, see
+THIRD_PARTY_NOTICES.md). The models, face data, icons and pictures in dice/,
+scene/ and icons/ are licensed separately, see LICENSE-ASSETS.md.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

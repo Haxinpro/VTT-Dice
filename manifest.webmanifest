@@ -1,0 +1,12 @@
+{
+  "name": "VTT dice",
+  "short_name": "VTT dice",
+  "start_url": "./",
+  "background_color": "#2a1d14",
+  "theme_color": "#2a1d14",
+  "icons": [
+    { "src": "icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

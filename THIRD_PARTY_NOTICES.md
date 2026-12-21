@@ -29,8 +29,8 @@ https://openfontlicense.org). The shapes are part of the models and pictures in
 
 ## Blender
 
-`tools/dice3d.py` runs inside Blender (https://www.blender.org) and uses its
-Python API; because of that the script is licensed GPL-3.0-or-later. Blender is
-a tool and is not distributed here. The files it produces (models, pictures)
-belong to the person who runs it; the ones in `dice/` are licensed as stated in
-`LICENSE-ASSETS.md`.
+`tools/dice3d.py`, `tools/props3d.py` and `tools/tavern3d.py` run inside Blender
+(https://www.blender.org) and use its Python API; because of that the scripts are
+licensed GPL-3.0-or-later. Blender is a tool and is not distributed here. The
+files they produce (models, pictures) belong to the person who runs them; the
+ones in `dice/` and `scene/` are licensed as stated in `LICENSE-ASSETS.md`.

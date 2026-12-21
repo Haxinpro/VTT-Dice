@@ -8,11 +8,16 @@ import * as CANNON from 'cannon-es';
 export const DT = 1 / 120;            // fixed physics step; the page runs two per 60 Hz frame
 export const HALF_Z = 3.4;            // table inner half-DEPTH (z), in die-units (die ~0.9 wide); dice are drawn smaller than 1 on the table
 export const HALF_X_MIN = 3.4, HALF_X_MAX = 6.1;   // the inner half-WIDTH (x) is chosen by the page between these (wide screens: a wider table)
-// The table the NEXT world is built for. main.js sets it with setTable while idle; makeSim copies it into the sim, so one throw
-// (hidden run and replay) always uses one table even if this changes later.
-let table = { hx: HALF_Z, hz: HALF_Z };
-export function setTable(hx, hz = HALF_Z) { table = { hx, hz }; }
-export const getTable = () => ({ ...table });
+// The arena the NEXT world is built for: { kind: 'tray', hx, hz } (rectangular tray, floor y = 0) or { kind: 'hex', cx, cy, cz,
+// apothem, obstacles } (regular hexagon around (cx, cz), floor y = cy, one flat side facing +z; obstacles = static boxes
+// { type: 'box', pos, half, yaw } and cylinders { type: 'cylinder', pos, r, h, yaw }, pos = shape centre, yaw about +Y).
+// main.js sets it while idle; makeSim copies it into the sim, so one throw (hidden run and replay) always uses one arena.
+const copyArena = (a) => JSON.parse(JSON.stringify(a));
+const asArena = (a) => (a.kind ? copyArena(a) : { kind: 'tray', hx: a.hx, hz: a.hz });   // no kind + hx/hz = tray
+let table = { kind: 'tray', hx: HALF_Z, hz: HALF_Z };
+export function setTable(hx, hz = HALF_Z) { table = { kind: 'tray', hx, hz }; }
+export function setArena(a) { table = asArena(a); }
+export const getTable = () => copyArena(table);
 const GRAVITY = 55;                   // scaled up: the die is "small", so it should fall fast
 const REST_STEPS = 60;                // 60 calm steps at 120 Hz = 0.5 s of rest
 export const MAX_STEPS = 120 * 5;     // time limit: after 5 s of simulated time every die is frozen where it is
@@ -201,43 +206,73 @@ function addDie(world, mat, spec, loose = false) {
   return { body, faces, h, sphere, calm: 0, quiet: 0, anchor: null };
 }
 
-// Build a fresh world: felt floor + 4 wall planes + ramps + one body per die. `tbl` = { hx, hz } inner half-width / half-depth
-// of the table (default: the current setTable value; the sim keeps its own copy in sim.table). dice = [{ h, faces, hullDef, tip, sphere }]:
+// Fixed static plane: `axis`/`angle` turn its +Z normal, `pos` is any point on it.
+function addPlane(world, mat, pos, axis, angle) {
+  const b = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: mat });
+  b.quaternion.setFromAxisAngle(new CANNON.Vec3(...axis), angle);
+  b.position.set(...pos);
+  world.addBody(b);
+}
+
+// Invisible 45 deg ramp: a plane through `pos` whose normal points up and `inward` (unit [x, z]). A tilted plane is solid below
+// it, so it only matters next to the wall: a die can't prop its edge in the corner and lean on the wall, it slides back onto the felt.
+function addRamp(world, mat, pos, inward) {
+  const b = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: mat });
+  b.quaternion.setFromVectors(new CANNON.Vec3(0, 0, 1), new CANNON.Vec3(inward[0], 1, inward[1]).unit());
+  b.position.set(...pos);
+  world.addBody(b);
+}
+
+// Tray: felt floor at y = 0 + 4 wall planes + 4 ramps (x ramps hug the x walls, z ramps the z walls).
+function buildTray(world, felt, wood, { hx, hz }) {
+  const P = Math.PI / 2;
+  addPlane(world, felt, [0, 0, 0], [1, 0, 0], -P);              // floor, normal +Y
+  addPlane(world, wood, [-hx, 0, 0], [0, 1, 0], P);             // left wall, normal +X
+  addPlane(world, wood, [hx, 0, 0], [0, 1, 0], -P);             // right wall, normal -X
+  addPlane(world, wood, [0, 0, -hz], [0, 1, 0], 0);             // back wall, normal +Z
+  addPlane(world, wood, [0, 0, hz], [0, 1, 0], 2 * P);          // front wall, normal -Z
+  for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) addRamp(world, wood, [sx * (hx - RAMP), 0, sz * (hz - RAMP)], [-sx, -sz]);
+}
+
+// Static obstacle (prop, block) as a wood body: box = CANNON.Box(half), cylinder = upright CANNON.Cylinder(r, h), turned by yaw about +Y.
+function addObstacle(world, wood, o) {
+  const shape = o.type === 'box' ? new CANNON.Box(new CANNON.Vec3(...o.half)) : new CANNON.Cylinder(o.r, o.r, o.h, 16);
+  const b = new CANNON.Body({ mass: 0, shape, material: wood });
+  b.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), o.yaw || 0);
+  b.position.set(...o.pos);
+  world.addBody(b);
+}
+
+// Hexagon: felt floor at y = cy + 6 vertical wall planes at distance `apothem` from (cx, cz) (the first one at z = cz + apothem,
+// normal -z, then every 60 deg) + a ramp along each wall + the obstacles.
+function buildHex(world, felt, wood, { cx, cy, cz, apothem, obstacles = [] }) {
+  addPlane(world, felt, [cx, cy, cz], [1, 0, 0], -Math.PI / 2);
+  for (let k = 0; k < 6; k++) {
+    const phi = k * Math.PI / 3, ox = Math.sin(phi), oz = Math.cos(phi);   // outward direction of wall k
+    addPlane(world, wood, [cx + ox * apothem, cy, cz + oz * apothem], [0, 1, 0], phi + Math.PI);   // plane normal = -outward
+    addRamp(world, wood, [cx + ox * (apothem - RAMP), cy, cz + oz * (apothem - RAMP)], [-ox, -oz]);
+  }
+  for (const o of obstacles) addObstacle(world, wood, o);
+}
+
+// Build a fresh world: floor + wall planes + ramps (+ obstacles for the hex) + one body per die. `tbl` = an arena (see `table`;
+// default: the current setTable/setArena value; without `kind` but with hx/hz = tray); the sim keeps its own deep copy in
+// sim.table and the floor height in sim.floorY (0 for the tray, cy for the hex). dice = [{ h, faces, hullDef, tip, sphere }]:
 // h = centre-to-face distance (times the visual scale), hullDef = { verts, faces } = the sharp polyhedron from faces.json
 // "hull" (times the scale), tip = farthest model vertex from the centre (times the scale; hull corners beyond it are trimmed),
 // sphere = ball shape (h = its radius). Bodies are added in array order: same order + same specs = same contacts = same bits.
 // A fresh world per throw guarantees the hidden run and the replay start identically.
 export function makeSim(dice, tbl = table) {
-  const { world, felt, wood, die } = newWorld(), { hx, hz } = tbl;
-
-  const plane = (mat, pos, axis, angle) => {
-    const b = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: mat });
-    b.quaternion.setFromAxisAngle(new CANNON.Vec3(...axis), angle);
-    b.position.set(...pos);
-    world.addBody(b);
-  };
-  const P = Math.PI / 2;
-  plane(felt, [0, 0, 0], [1, 0, 0], -P);                        // floor, normal +Y
-  plane(wood, [-hx, 0, 0], [0, 1, 0], P);                     // left wall, normal +X
-  plane(wood, [hx, 0, 0], [0, 1, 0], -P);                     // right wall, normal -X
-  plane(wood, [0, 0, -hz], [0, 1, 0], 0);                     // back wall, normal +Z
-  plane(wood, [0, 0, hz], [0, 1, 0], 2 * P);                  // front wall, normal -Z
-  // Invisible 45 deg ramps along each wall's foot: a die can't prop its edge in the corner and lean on
-  // the wall; it slides back onto the felt. A tilted plane is solid below it, so it only matters next to the wall.
-  for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const b = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: wood });
-    b.quaternion.setFromVectors(new CANNON.Vec3(0, 0, 1), new CANNON.Vec3(-sx, 1, -sz).unit());   // normal: up and inward
-    b.position.set(sx * (hx - RAMP), 0, sz * (hz - RAMP));   // x ramps hug the x walls, z ramps the z walls
-    world.addBody(b);
-  }
-
+  const { world, felt, wood, die } = newWorld(), arena = asArena(tbl);
+  if (arena.kind === 'hex') buildHex(world, felt, wood, arena);
+  else buildTray(world, felt, wood, arena);
   const list = dice.map((spec) => addDie(world, die, spec));
-  return { world, dice: list, steps: 0, done: false, table: { hx, hz } };
+  return { world, dice: list, steps: 0, done: false, table: arena, floorY: arena.kind === 'hex' ? arena.cy : 0 };
 }
 
 // ---------- hand box: the dice shaken in a closed kinematic box (the pointer carries it), thrown on release ----------
-const BOX_WALL = 0.5;                 // half thickness of a box wall: 0.5 thick, so a die cannot tunnel at 25 u/s (0.21 u per step)
-export const BOX_SPEED = 25;          // cap of the box's speed (u/s), also the cap for a thrown die
+const BOX_WALL = 0.5;                 // half thickness of a box wall (1.0 thick); at 60 u/s the box moves 0.5 u per step
+export const BOX_SPEED = 25;          // default cap of the box's speed (u/s; Big passes its own), also the cap for a thrown die
 const BOX_LOOSE = 0.6;                // a die farther than this beyond the inner box is put back (safety net)
 // Inner size of the box for these dice (each is a sphere of radius `reach` in the box): s wide and deep (1.1 + 0.35 sqrt(n),
 // but at least cols grid cells of 2.05 x the biggest radius, so the spheres start without touching) and hh high (0.9, but at
@@ -272,12 +307,12 @@ export function makeHand(dice, quats, at) {
 }
 
 // One fixed step of the hand world with the box heading for (tx, tz) at its own height. The box MOVES by velocity
-// v = (target - position) / DT, capped to BOX_SPEED, never by teleporting: cannon then sees the moving walls and resolves
+// v = (target - position) / DT, capped to `cap` (u/s), never by teleporting: cannon then sees the moving walls and resolves
 // every hit on the dice (a teleport would let the dice be skipped through). A die that still got out is put back.
-export function stepHand(hand, tx, tz) {
+export function stepHand(hand, tx, tz, cap = BOX_SPEED) {
   const b = hand.box, p = b.position;
   const vx = (tx - p.x) / DT, vy = (hand.y - p.y) / DT, vz = (tz - p.z) / DT;
-  const k = Math.min(1, BOX_SPEED / (Math.hypot(vx, vy, vz) || 1));
+  const k = Math.min(1, cap / (Math.hypot(vx, vy, vz) || 1));
   b.velocity.set(vx * k, vy * k, vz * k);
   hand.world.step(DT);
   const lim = hand.s / 2 + BOX_LOOSE, limY = hand.hh / 2 + BOX_LOOSE;
@@ -311,17 +346,17 @@ export function stepOnce(sim) {
 // leaning on a wall or on another die stays cocked and is read by its face closest to up, as at a real table), or flat and
 // nearly still for QUIET_REST.
 function settle(sim, d) {
-  const b = d.body;
+  const b = d.body, low = b.position.y - sim.floorY < d.h * 1.6;   // low = near the felt (height above the arena floor)
   // Rolling resistance (cannon-es has none): low on the felt and slow -> spin fades, so round dice (d12, d20) stop rolling.
   // A sphere has no flat side to settle on, so for it drag works whenever it is low, not only when slow, and stronger.
-  if (b.position.y < d.h * 1.6 && (d.sphere || b.velocity.lengthSquared() < 4)) b.angularVelocity.scale(d.sphere ? SPHERE_DRAG : ROLL_DRAG, b.angularVelocity);
+  if (low && (d.sphere || b.velocity.lengthSquared() < 4)) b.angularVelocity.scale(d.sphere ? SPHERE_DRAG : ROLL_DRAG, b.angularVelocity);
   const v2 = b.velocity.lengthSquared(), w2 = b.angularVelocity.lengthSquared();
   d.calm = v2 < REST_V * REST_V && w2 < REST_W * REST_W ? d.calm + 1 : 0;
   d.quiet = v2 < 0.09 && w2 < 0.36 ? d.quiet + 1 : 0;          // looser: also catches slow creeping
   const flat = d.sphere || faceUp(b.quaternion, d.faces).dot >= FLAT;   // sphere: never "tilted", done on rest alone
   // Rest friction: a die lying flat on the felt and nearly still loses 8 % of its speed and spin per step, so a die wedged
   // in a row of dice stops instead of creeping for seconds (measured: 15-30 % of hand throws ran to the old 12 s stop).
-  if (!d.sphere && flat && b.position.y < d.h * 1.6 && v2 < 0.36 && w2 < 4) { b.velocity.scale(SETTLE, b.velocity); b.angularVelocity.scale(SETTLE, b.angularVelocity); }
+  if (!d.sphere && flat && low && v2 < 0.36 && w2 < 4) { b.velocity.scale(SETTLE, b.velocity); b.angularVelocity.scale(SETTLE, b.angularVelocity); }
   // Still = has not left a small box (0.01 u, ~1 deg) for REST_STEPS steps. Unlike `calm` this ignores the solver's
   // contact jitter, which on the d10's thin kites kept resetting `calm` until the time limit.
   const a = d.anchor, q = b.quaternion;

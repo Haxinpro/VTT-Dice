@@ -6,3 +6,6 @@ target/
 # Claude Code: local approvals (may contain typed commands) and agent worktrees
 .claude/settings.local.json
 .claude/worktrees/
+
+# design tool scratch (decision pages, sketches)
+.impeccable/

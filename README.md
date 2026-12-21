@@ -1,14 +1,18 @@
 # vtt-dice
 
-A set of 3D dice for virtual tabletops, plus a browser demo that throws them.
-The dice are black marble with engraved gold numbers: d4, d6, d8, d10, d12,
-d20, the percentile pair (d10 tens + d10) and a 100-face ball. You can use the
-models in your own tabletop; the demo shows one way to throw them with physics
-and how to make a throw end on a chosen number.
+A set of 3D dice for virtual tabletops, plus a browser demo that throws them
+on a tavern table. The dice are black marble with engraved gold numbers: d4,
+d6, d8, d10, d12, d20, the percentile pair (d10 tens + d10) and a 100-face
+ball. You can use the models in your own tabletop; the demo shows one way to
+throw them with physics and how to make a throw end on a chosen number.
 
 **Try it in your browser: [haxinpro.github.io/VTT-Dice](https://haxinpro.github.io/VTT-Dice/)**
 
-![VTT dice demo: a handful of marble dice lifted above the table](docs/screenshot.webp)
+![VTT dice demo: seven marble dice lifted above a hexagonal tavern table, total 49 with a natural 20, and the control dock below](docs/screenshot.webp)
+
+The first version of this project, with the dice set and a simple throw demo
+without the tavern, is still available as release
+[v1.0.0](https://github.com/Haxinpro/VTT-Dice/releases/tag/v1.0.0).
 
 ## Run the demo
 
@@ -24,25 +28,76 @@ python3 -m http.server 8790 --bind 127.0.0.1
 Because it is static, the folder also works on GitHub Pages; the live demo
 linked above is served that way from this repository.
 
-## Features
+Requirements:
 
-- **Dice picker and handful**: one die or up to 10 dice at once (the d100 pair
-  counts as two), built from a dice panel with icons.
+- A browser with WebGL and support for ES modules and import maps.
+- A large first load: the table, the room and the miniatures are several
+  megabytes each, about 30 MB on a phone.
+- Settings are kept in the browser's `localStorage`. Nothing is sent anywhere.
+- Touch is supported, but it has had little testing on real devices.
+
+## The demo
+
+The dice roll on a hexagonal table in a tavern. The table has a felt tray
+pocket in front and a holder with ten slots where the dice wait.
+
+- **Table**: Small (the tray pocket) or Big (the dice roll on the whole felt
+  of the table). Three themes: Walnut, Oak, Ebony.
+- **Room** (Settings): HD, Lite or Table only. Phones start on Lite.
+- **Dock** at the bottom with drawers: **Dice**, **Roll**, **Stats**,
+  **History** on the left; **View**, **Items**, **Settings** and
+  **How it works** (Info button) on the right. The **Throw** button sits in the
+  middle.
+- **Dice**: one die, or up to 10 at once (the d100 pair counts as two).
+  Shift + click on + fills up to 10; Ctrl + click doubles that die.
+- **Throw**: the Throw button or Space. Or throw by hand: press the tray, shake
+  and release; a faster flick throws harder. On the Big table you can do this
+  straight from the table view.
+- **Hand-throw lock** (the lock button beside Throw, or L): while it is on,
+  pressing the felt turns the camera instead of grabbing the dice. Throw and
+  Space still work. Handy while moving the miniatures.
+- **Result**: a hex token shows the total. Click it to see each die. A natural
+  20 or natural 1 on a d20 gets its own effect on the token and a glint on the
+  die.
+- **History**: the last 10 throws, each with its dice and total.
 - **Real physics**: three.js draws, cannon-es simulates; fixed time step, rest
-  detection and a safe fallback so a die always ends flat on a face.
+  detection and a safe fallback so a die always ends on a face.
 - **Chosen results**: "Land on" (one die) and "Server roll" (a handful, a
   random result per die picked as a server or game master would) simulate the
   throw, then relabel the dice by a symmetry so the throw ends on the chosen
   number, and replay it. See `docs/faces-json.md`.
-- **Hand box**: press the table, shake and release; the dice rattle in a box
-  and are flicked out when you let go.
-- **Lifted result**: the rolled faces float to the camera with the digits
-  upright and a big total.
-- **Tally**: counts how often each number came up, per die (free throws only).
-- **d100**: as a pair (tens + ones, `00 + 0 = 100`) and as a 100-face ball.
-- Works with mouse and touch, light on resources (blob-shadow option).
+- **Stats**: counts how often each number came up, per die (free throws only).
+- **Camera**: drag to orbit, wheel or pinch to zoom, W A S D or the arrow keys
+  to move the view, Home to recentre, **Table view** to leave the tray.
+- **Decorations and miniatures**: drag them around; they tip over and can be
+  put back in the cup holders. While holding a miniature, Q and E turn it (on a
+  touch screen: twist a second finger around it). **Items** hides a group or
+  puts everything back.
+- **Hide UI** (button in the dock, or H): only the table stays on screen. A new
+  result still shows for a few seconds.
+- **Settings**: Theme, Dice textures (Full / High / Light), Room (HD / Lite /
+  Table only), Shadows (On / Off), Frame limit (30 fps, 60 fps or the display
+  rate).
 
-More detail about the demo is in `docs/demo.md`.
+### Controls
+
+| Input | What it does |
+| --- | --- |
+| Throw button, Space | Throw the dice waiting in the holder |
+| Press the tray, shake, release | Throw by hand |
+| L, lock button | Lock or unlock the hand throw |
+| Drag on the table | Orbit the camera |
+| Wheel, pinch | Zoom |
+| W A S D, arrow keys | Move the view |
+| Home | Recentre the view |
+| Drag a decoration or miniature | Move it |
+| Q / E, two-finger twist | Turn a held miniature |
+| Shift + click on + | Fill the handful up to 10 dice |
+| Ctrl + click on + | Double that die |
+| H | Hide or show the UI |
+| Esc | Close the open drawer |
+
+More detail about the demo is in `docs/demo.md` and `docs/table-scene.md`.
 
 ## Use the dice in your VTT
 
@@ -53,7 +108,8 @@ Everything you need is in `dice/`:
   how to read a result and gives a physics hull. The full set has 2048 px
   textures; `dice/models/high/` (1024 px) and `dice/models/light/` (512 px) are
   the same models with lighter textures for phones and weaker GPUs; your VTT
-  picks the set (the demo always loads the full set).
+  picks the set (the demo starts on Full, or on Light on touch devices, and
+  Settings changes it).
 - **2D**: `dice/results/<die>/<value>.webp`, 512 x 512 pictures with
   transparent background of every die showing every value.
 - **Icons**: `dice/icons/<kind>.webp` for a picker.
@@ -64,34 +120,40 @@ own engine; the demo code (`main.js`, `physics.js`) is a working example.
 
 ## Regenerating the models
 
-`tools/dice3d.py` builds the models and pictures in Blender 5.2, see
-[tools/README.md](tools/README.md).
+`tools/dice3d.py` builds the dice models and pictures, `tools/props3d.py` the
+decorations and `tools/tavern3d.py` the table, the room and the layout. All
+three run in Blender 5.x, see [tools/README.md](tools/README.md).
 
 ## Project layout
 
 ```
-index.html, main.js, physics.js   the demo
+index.html, main.js, physics.js   the demo: page and UI, throw flow, dice physics
+scene.js, props.js, camera.js     the tavern scene loader, draggable items, camera rig
 vendor/                           three.js and cannon-es (MIT)
 dice/models, icons, results       the dice set
-docs/                             integration guide, demo notes
-tools/                            Blender generator script, WebP metadata stamper
+scene/                            tables, room, props, miniatures, layout.json
+icons/                            page icon, phone home screen icons
+manifest.webmanifest              home screen entry
+docs/                             integration guide, demo notes, scene contract
+tools/                            Blender generator scripts (dice3d.py, props3d.py,
+                                  tavern3d.py), glb_tiers.py, stamp_xmp.py
 ```
 
 ## Licences
 
 | What | Licence |
 | --- | --- |
-| Code (`index.html`, `main.js`, `physics.js`, docs) | MIT, see `LICENSE` |
-| Dice assets (everything in `dice/`) | CC BY 4.0, see `LICENSE-ASSETS.md` (credit: Haxinpro) |
-| `tools/dice3d.py` | GPL-3.0-or-later, see `tools/LICENSE` (it runs inside Blender's Python API) |
+| Code (`index.html`, `main.js`, `physics.js`, `scene.js`, `props.js`, `camera.js`, `tools/glb_tiers.py`, `tools/stamp_xmp.py`, docs) | MIT, see `LICENSE` |
+| Assets in `dice/`, `scene/` and `icons/` | CC BY 4.0, see `LICENSE-ASSETS.md` (credit: Haxinpro) |
+| `tools/dice3d.py`, `tools/props3d.py`, `tools/tavern3d.py` | GPL-3.0-or-later, see `tools/LICENSE` (they run inside Blender's Python API) |
 | `vendor/` | MIT (three.js, cannon-es), see `THIRD_PARTY_NOTICES.md` |
 
 The digits use the letter shapes of Noto Sans Bold (SIL Open Font License 1.1).
 
 ## Credits
 
-Dice, code and pictures by Haxinpro. Built with [three.js](https://threejs.org),
-[cannon-es](https://github.com/pmndrs/cannon-es) and
-[Blender](https://www.blender.org). Full list: `THIRD_PARTY_NOTICES.md`.
+Dice, scene, code and pictures by Haxinpro. Built with
+[three.js](https://threejs.org), [cannon-es](https://github.com/pmndrs/cannon-es)
+and [Blender](https://www.blender.org). Full list: `THIRD_PARTY_NOTICES.md`.
 
 This project is not affiliated with or endorsed by any tabletop game publisher.

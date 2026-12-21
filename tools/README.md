@@ -1,8 +1,13 @@
 # Tools: regenerate the models and pictures
 
-`dice3d.py` builds the dice and renders them. It runs inside **Blender 5.2**
-(headless) using Blender's Python API and Cycles; it is not a normal Python
-script. It is licensed GPL-3.0-or-later (see `LICENSE` in this folder).
+`dice3d.py` builds the dice and renders them. `props3d.py` builds the table
+decorations and `tavern3d.py` the tables, the room and the layout (see the
+sections below). All three run inside **Blender 5.x** (headless) using Blender's
+Python API and Cycles; they are not normal Python scripts. They are licensed
+GPL-3.0-or-later (see `LICENSE` in this folder). `glb_tiers.py` and
+`stamp_xmp.py` are plain Python and MIT.
+
+## dice3d.py
 
 It makes:
 
@@ -115,6 +120,62 @@ prints `framed faces: N of M`. Compare with the old build by adding `--digit-res
 ```
 python3 tools/stamp_xmp.py dice/results/d20/*.webp dice/icons/*.webp
 ```
+
+## props3d.py: the decorations
+
+Builds the props in `scene/props/` (candle, potions, vial, coin, tankard, goblet)
+and exports each as a `.glb` with baked textures. Each prop stands on `y = 0` with
+its origin at the centre of its base; one unit is about 2.2 cm. Run it from the
+repository root with the threads capped. Scratch files (atlases, the flame
+picture) go to `target/scratch/props` (git-ignored).
+
+```
+# Every prop into scene/props/
+blender -b -t 8 -P tools/props3d.py -- --all --out scene/props
+
+# One or a few props, optionally with another atlas size or on the CPU
+blender -b -t 8 -P tools/props3d.py -- --prop tankard --out scene/props --tex 1024 --device cpu
+blender -b -t 8 -P tools/props3d.py -- --prop candle,goblet --out scene/props
+
+# A contact sheet (PNG) of the exported .glb files, to look at them
+blender -b -t 8 -P tools/props3d.py -- --sheet scene/props --out target/scratch/props/sheet.png
+blender -b -t 8 -P tools/props3d.py -- --sheet scene/props --only tankard --out target/scratch/props/tankard.png
+```
+
+Other options: `--scratch DIR`, `--cols N` and `--res WxH` (sheet layout),
+`--samples N` (Cycles samples for the sheet). `--prop` lists the available names in
+its help text.
+
+## tavern3d.py: tables, room and layout
+
+Builds the hexagonal table in three themes, the tavern room and the placement file.
+The outputs go to `scene/`; scratch files go to `target/scratch/tavern` (git-ignored).
+Coordinates and names are fixed in [docs/table-scene.md](../docs/table-scene.md).
+
+```
+# A table: theme A (walnut), B (oak) or C (ebony) -> scene/table_<theme>.glb
+blender -b -t 8 -P tools/tavern3d.py -- table --theme A [--tex 2048] [--felt 1024] [--samples 24]
+
+# The room with its lighting baked in -> scene/room.glb
+blender -b -t 8 -P tools/tavern3d.py -- room [--tex 2048] [--samples 384]
+
+# The lighter room (fewer small objects, half-size atlases) -> scene/room_lite.glb
+blender -b -t 8 -P tools/tavern3d.py -- room --lite [--tex 1024] [--samples 128]
+
+# Props, minis, colliders and light positions -> scene/layout.json
+blender -b -t 8 -P tools/tavern3d.py -- layout
+
+# Re-import the exported .glb files and print the measured coordinates
+blender -b -t 8 -P tools/tavern3d.py -- check
+
+# A QA render of the exported files
+blender -b -t 8 -P tools/tavern3d.py -- render --out target/scratch/tavern/shot.png [--table A] [--cam table|tray] [--samples 96]
+```
+
+`room` also takes `--exposure` and `--quality` (JPEG quality of the atlases). `render`
+also takes `--pitch`, `--yaw`, `--dist` and `--no-room`. After re-exporting a file in
+`scene/`, bump `V` in `scene.js` so browsers do not use a cached copy. The
+miniatures in `scene/minis/` are not built by these scripts; `layout` only places them.
 
 ## Lighter texture sets (high, light)
 

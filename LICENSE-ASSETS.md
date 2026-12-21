@@ -1,9 +1,14 @@
-# Licence of the dice assets
+# Licence of the assets
 
-Everything in `dice/` (the `.glb` models, the `.faces.json` files, the icons
-and the result pictures in `dice/results/`) is licensed under the
+Everything in these folders is licensed under the
 **Creative Commons Attribution 4.0 International** licence (CC BY 4.0) by
-Haxinpro.
+Haxinpro:
+
+- `dice/`: the `.glb` models, the `.faces.json` files, the icons and the result
+  pictures in `dice/results/`.
+- `scene/`: the tables, the room, the props, the miniatures and `layout.json`.
+  The miniatures (`scene/minis/`) were made for this project in Blender.
+- `icons/`: the page icon and the phone home screen icons.
 
 You may use, copy, modify and redistribute these assets, also commercially,
 as long as you give appropriate credit, link to the licence and say whether
@@ -11,9 +16,9 @@ you changed them.
 
 Attribution line to use:
 
-> Dice models and pictures by Haxinpro, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+> Dice models, table scene and pictures by Haxinpro, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
 
-The letter shapes engraved into the models and pictures come from Noto Sans
+The letter shapes engraved into the dice models and pictures come from Noto Sans
 Bold (SIL Open Font License 1.1), see `THIRD_PARTY_NOTICES.md`.
 
 The code in this repository has its own licences (see `LICENSE`,

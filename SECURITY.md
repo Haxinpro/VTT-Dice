@@ -2,13 +2,14 @@
 
 ## Supported versions
 
-This project is finished: the dice and the demo get no new features. Security
-problems are still fixed, on the `main` branch only.
+Security problems are fixed on the `main` branch only. The original release
+`v1.0.0` (the dice and the plain tray demo) stays available for download but
+gets no fixes.
 
 | Version | Supported |
 | --- | --- |
 | `main` | yes (security fixes) |
-| older copies or forks | no |
+| `v1.0.0` and other older copies or forks | no |
 
 ## Reporting a vulnerability
 
